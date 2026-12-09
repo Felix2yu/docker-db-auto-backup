@@ -84,10 +84,10 @@ func backup(ctx context.Context, cfg *config, dc *dockerClient, runAt time.Time)
 	addCounter("db_backup_runs_total", 1)
 	setGauge("db_backup_last_run_timestamp_seconds", float64(runAt.Unix()))
 
-	hc := newHealthchecks(cfg)
+	fx := newFeixi(cfg)
 
 	if err := os.MkdirAll(cfg.backupDir, 0o755); err != nil {
-		hc.fail(err.Error())
+		fx.fail(err.Error())
 		return err
 	}
 
@@ -103,14 +103,14 @@ func backup(ctx context.Context, cfg *config, dc *dockerClient, runAt time.Time)
 
 	containers, err := dc.listContainers(ctx)
 	if err != nil {
-		hc.fail(err.Error())
+		fx.fail(err.Error())
 		return err
 	}
 
 	dateDir := runAt.Format("2006-01-02")
 	backupBase := filepath.Join(cfg.backupDir, dateDir)
 	if err := os.MkdirAll(backupBase, 0o755); err != nil {
-		hc.fail(err.Error())
+		fx.fail(err.Error())
 		return err
 	}
 	applyOwnership(backupBase, cfg)
@@ -118,7 +118,7 @@ func backup(ctx context.Context, cfg *config, dc *dockerClient, runAt time.Time)
 	// C7：临时文件集中在 .tmp/ 下，与备份产物隔离，避免半成品被 Kopia 快照进仓库。
 	tmpDir := cfg.tmpDir()
 	if err := os.MkdirAll(tmpDir, 0o755); err != nil {
-		hc.fail(err.Error())
+		fx.fail(err.Error())
 		return err
 	}
 	cleanupStaleTempFiles(tmpDir)
@@ -151,12 +151,12 @@ func backup(ctx context.Context, cfg *config, dc *dockerClient, runAt time.Time)
 		collector.setStatus(statusFailed)
 		collector.addFailure(err.Error())
 		logError("备份前检查未通过", "error", err)
-		hc.fail(err.Error())
+		fx.fail(err.Error())
 		writeManifestBestEffort(backupBase, collector.finish(time.Since(runAt), loc.String()), cfg)
 		return err
 	}
 
-	hc.start()
+	fx.start()
 
 	tasks := collectTasks(cfg, plans)
 	results, failures := runTasks(ctx, cfg, dc, tasks)
@@ -252,12 +252,12 @@ func backup(ctx context.Context, cfg *config, dc *dockerClient, runAt time.Time)
 		notify(ctx, cfg, cfg.notifyURLs, body)
 	}
 
-	// C10：心跳统一出口，失败原因作为正文上报。
+	// C10：飞檄 ping 统一出口，失败原因作为正文上报。
 	switch status {
 	case statusSuccess:
-		hc.ok(summary + "\n\n已备份容器:\n" + formatManifestTree(m))
+		fx.ok(summary + "\n\n已备份容器:\n" + formatManifestTree(m))
 	default:
-		hc.fail(summary + "\n" + strings.Join(m.Failures, "\n"))
+		fx.fail(summary + "\n" + strings.Join(m.Failures, "\n"))
 	}
 
 	if status == statusFailed {

@@ -117,7 +117,7 @@ func TestLoadConfigValues(t *testing.T) {
 	t.Setenv("COMPRESSION", "GZIP")
 	t.Setenv("SINGLE_DB_MODE", "true")
 	t.Setenv("NOTIFY_URLS", "ntfy://example.com/a, slack://x")
-	t.Setenv("HEALTHCHECKS_URL", "https://hc.example.com/ping")
+	t.Setenv("FEIXI_URL", "https://feixi.example.com/ping/abc")
 	t.Setenv("BACKUP_RETENTION_DAYS", "14")
 	t.Setenv("BACKUP_WORKERS", "4")
 	t.Setenv("PUID", "1000")
@@ -141,8 +141,8 @@ func TestLoadConfigValues(t *testing.T) {
 	if len(cfg.notifyURLs) != 2 {
 		t.Errorf("NOTIFY_URLS 应解析为 2 个, got %v", cfg.notifyURLs)
 	}
-	if cfg.healthchecksURL != "https://hc.example.com/ping" {
-		t.Errorf("HEALTHCHECKS_URL = %q", cfg.healthchecksURL)
+	if cfg.feixiURL != "https://feixi.example.com/ping/abc" {
+		t.Errorf("FEIXI_URL = %q", cfg.feixiURL)
 	}
 	if cfg.retentionDays != 14 {
 		t.Errorf("BACKUP_RETENTION_DAYS = %d", cfg.retentionDays)

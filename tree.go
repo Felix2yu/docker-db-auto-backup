@@ -156,6 +156,16 @@ func formatReport(m *backupManifest, durationStr string) string {
 	}
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf("**备份%s**\n\n", statusLabel(m.Status)))
+	// 异常警告必须最先看到：容器树可能有几十行，放在末尾容易被整屏通知淹没。
+	if len(m.Warnings) > 0 {
+		b.WriteString("**警告：**\n\n")
+		for _, w := range m.Warnings {
+			b.WriteString("- ")
+			b.WriteString(w)
+			b.WriteByte('\n')
+		}
+		b.WriteByte('\n')
+	}
 	b.WriteString(fmt.Sprintf("- 日期：%s\n", m.Date))
 	b.WriteString(fmt.Sprintf("- 耗时：%s\n", durationStr))
 	b.WriteString(fmt.Sprintf("- 容器：%d 个\n", len(m.Containers)))
@@ -179,14 +189,6 @@ func formatReport(m *backupManifest, durationStr string) string {
 		for _, f := range m.Failures {
 			b.WriteString("- ")
 			b.WriteString(f)
-			b.WriteByte('\n')
-		}
-	}
-	if len(m.Warnings) > 0 {
-		b.WriteString("\n**警告：**\n\n")
-		for _, w := range m.Warnings {
-			b.WriteString("- ")
-			b.WriteString(w)
 			b.WriteByte('\n')
 		}
 	}

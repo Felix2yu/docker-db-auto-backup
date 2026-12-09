@@ -52,7 +52,7 @@ func TestBackupListError(t *testing.T) {
 	}
 }
 
-func TestBackupWithContainerAndHealthchecks(t *testing.T) {
+func TestBackupWithContainerAndFeixi(t *testing.T) {
 	var hits []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits = append(hits, r.URL.Path)
@@ -64,17 +64,17 @@ func TestBackupWithContainerAndHealthchecks(t *testing.T) {
 	fake.containers = []container.Summary{{ID: cid, Names: []string{"/pg"}}}
 	dc := newFakeDockerClient(fake)
 	cfg := &config{
-		backupDir:       t.TempDir(),
-		compression:     "plain",
-		backupValidate:  true,
-		healthchecksURL: srv.URL,
-		retentionDays:   3,
+		backupDir:      t.TempDir(),
+		compression:    "plain",
+		backupValidate: true,
+		feixiURL:       srv.URL,
+		retentionDays:  3,
 	}
 	if err := backup(context.Background(), cfg, dc, time.Now()); err != nil {
 		t.Fatalf("backup: %v", err)
 	}
 	if len(hits) == 0 || !strings.HasSuffix(hits[0], "/start") {
-		t.Errorf("应首先发送 /start 心跳, hits=%v", hits)
+		t.Errorf("应首先发送飞檄 /start ping, hits=%v", hits)
 	}
 }
 
@@ -154,10 +154,10 @@ func TestBackupKopiaFailure(t *testing.T) {
 	dc := newFakeDockerClient(fake)
 	at := time.Now()
 	cfg := &config{
-		backupDir:       t.TempDir(),
-		compression:     "plain",
-		backupValidate:  true,
-		healthchecksURL: srv.URL,
+		backupDir:      t.TempDir(),
+		compression:    "plain",
+		backupValidate: true,
+		feixiURL:       srv.URL,
 		kopia: &kopiaConfig{
 			repositoryType: "s3",
 			password:       "pw",

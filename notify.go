@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -52,57 +53,61 @@ func ensureNtfyMarkdownFormat(raw string) string {
 	return parsed.String()
 }
 
-// healthchecks 统一心跳出口（C10），避免每条失败路径各写一遍且丢失原因。
-type healthchecks struct {
+// feixi 统一心跳出口（C10），避免每条失败路径各写一遍且丢失原因。
+// 飞檄的 ping URL 与 healthchecks 形态兼容：<ping URL> 即成功，
+// 追加 /start、/fail 分别上报开始与失败，POST 正文会留在 ping 记录里。
+type feixi struct {
 	base string
 }
 
-func newHealthchecks(cfg *config) *healthchecks {
-	return &healthchecks{base: strings.TrimRight(cfg.healthchecksURL, "/")}
+func newFeixi(cfg *config) *feixi {
+	return &feixi{base: strings.TrimRight(cfg.feixiURL, "/")}
 }
 
-func (h *healthchecks) enabled() bool { return h != nil && h.base != "" }
+func (f *feixi) enabled() bool { return f != nil && f.base != "" }
 
-func (h *healthchecks) start() {
-	if !h.enabled() {
+func (f *feixi) ping(suffix, body string) {
+	if !f.enabled() {
 		return
 	}
-	hcPing(h.base+"/start", "")
-}
-
-// fail 上报失败，并把原因作为 body 提交，便于在 Healthchecks 面板直接看到现场。
-func (h *healthchecks) fail(reason string) {
-	if !h.enabled() {
-		return
+	endpoint := f.base + suffix
+	if err := feixiPing(endpoint, body); err != nil {
+		logError("飞檄心跳上报失败", "url", endpoint, "error", err)
 	}
-	hcPing(h.base+"/fail", reason)
-	logError("Healthchecks 上报失败", "reason", reason)
 }
 
-func (h *healthchecks) ok(msg string) {
-	if !h.enabled() {
-		return
-	}
-	hcPing(h.base, msg)
-}
+func (f *feixi) start() { f.ping("/start", "") }
 
-func hcPing(url, data string) {
+// fail 上报失败，并把原因作为 body 提交，便于在飞檄的检查项详情里直接看到现场。
+func (f *feixi) fail(reason string) { f.ping("/fail", reason) }
+
+func (f *feixi) ok(msg string) { f.ping("", msg) }
+
+// feixiPing 发送一次飞檄 ping；4xx/5xx 也算失败，避免填错 URL 却毫无察觉。
+func feixiPing(url, data string) error {
 	client := &http.Client{Timeout: 10 * time.Second}
-	var (
-		resp *http.Response
-		err  error
-	)
+	var req *http.Request
+	var err error
 	if data != "" {
-		req, _ := http.NewRequest(http.MethodPost, url, strings.NewReader(data))
-		req.Header.Set("Content-Type", "text/plain")
-		resp, err = client.Do(req)
+		req, err = http.NewRequest(http.MethodPost, url, strings.NewReader(data))
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Content-Type", "text/plain; charset=utf-8")
 	} else {
-		resp, err = client.Get(url)
+		req, err = http.NewRequest(http.MethodGet, url, nil)
+		if err != nil {
+			return err
+		}
 	}
+	resp, err := client.Do(req)
 	if err != nil {
-		logError("Healthchecks 心跳失败", "url", url, "error", err)
-		return
+		return err
 	}
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, resp.Body)
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return fmt.Errorf("飞檄返回 HTTP %d", resp.StatusCode)
+	}
+	return nil
 }

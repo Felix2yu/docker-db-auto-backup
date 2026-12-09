@@ -180,17 +180,17 @@ func TestStatusPartialCountAndLabel(t *testing.T) {
 	}
 }
 
-// hcRecorder 收集心跳请求，便于断言 start/fail/ok 三种状态。
-type hcRecorder struct {
+// feixiRecorder 收集飞檄 ping 请求，便于断言 start/fail/ok 三种状态。
+type feixiRecorder struct {
 	srv    *httptest.Server
 	mu     sync.Mutex
 	paths  []string
 	bodies []string
 }
 
-func newHCRecorder(t *testing.T) *hcRecorder {
+func newFeixiRecorder(t *testing.T) *feixiRecorder {
 	t.Helper()
-	r := &hcRecorder{}
+	r := &feixiRecorder{}
 	r.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		body, _ := io.ReadAll(req.Body)
 		r.mu.Lock()
@@ -203,21 +203,21 @@ func newHCRecorder(t *testing.T) *hcRecorder {
 	return r
 }
 
-func (r *hcRecorder) requests() ([]string, string) {
+func (r *feixiRecorder) requests() ([]string, string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]string(nil), r.paths...), strings.Join(r.bodies, "\n")
 }
 
-// 心跳 URL 的三种状态都要真的发出去，且失败原因要带在正文里。
-func TestHealthchecksPingsIncludeReason(t *testing.T) {
-	rec := newHCRecorder(t)
+// 飞檄 ping 的三种状态都要真的发出去，且失败原因要带在正文里。
+func TestFeixiPingsIncludeReason(t *testing.T) {
+	rec := newFeixiRecorder(t)
 
-	cfg := &config{healthchecksURL: rec.srv.URL + "/ping/abc/"}
-	hc := newHealthchecks(cfg)
-	hc.start()
-	hc.fail("磁盘空间不足")
-	hc.ok("备份成功")
+	cfg := &config{feixiURL: rec.srv.URL + "/ping/abc/"}
+	fx := newFeixi(cfg)
+	fx.start()
+	fx.fail("磁盘空间不足")
+	fx.ok("备份成功")
 
 	paths, bodies := rec.requests()
 	joined := strings.Join(paths, ",")
@@ -234,20 +234,20 @@ func TestHealthchecksPingsIncludeReason(t *testing.T) {
 	}
 
 	// 未配置 URL 时不应发起任何请求
-	newHealthchecks(&config{}).fail("不该发出")
+	newFeixi(&config{}).fail("不该发出")
 	if again, _ := rec.requests(); len(again) != len(paths) {
 		t.Error("未启用心跳时不应请求网络")
 	}
 }
 
-// 心跳服务不可达时只记日志，不能把备份本身带崩。
-func TestHealthchecksUnreachable(t *testing.T) {
-	rec := newHCRecorder(t)
+// 飞檄服务不可达时只记日志，不能把备份本身带崩。
+func TestFeixiUnreachable(t *testing.T) {
+	rec := newFeixiRecorder(t)
 	url := rec.srv.URL
 	rec.srv.Close() // 立刻关掉，制造连接失败
 
-	hc := newHealthchecks(&config{healthchecksURL: url})
-	hc.start()
-	hc.ok("done")
-	hc.fail("done")
+	fx := newFeixi(&config{feixiURL: url})
+	fx.start()
+	fx.ok("done")
+	fx.fail("done")
 }

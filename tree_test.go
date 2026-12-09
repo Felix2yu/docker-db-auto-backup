@@ -25,6 +25,37 @@ func TestFormatTree(t *testing.T) {
 	}
 }
 
+// 警告要出现在标题之后的顶部，不能被几十行容器/数据库清单压到通知末尾。
+func TestFormatReportWarningsFirst(t *testing.T) {
+	m := &backupManifest{
+		Date:   "2026-12-09",
+		Status: statusPartial,
+		Warnings: []string{
+			"容器 old-pg 上次有备份、本次缺失",
+			"容器 pg 备份体积较上次下降 60%",
+		},
+		Containers: []containerManifest{{
+			Name: "pg", Provider: "postgres",
+			Files: []fileEntry{{Path: "pg.sql", Database: "appdb", Size: 42}},
+		}},
+		Failures: []string{"rd: 导出失败"},
+	}
+	body := formatReport(m, "3 秒")
+	title := strings.Index(body, "**备份部分失败**")
+	warning := strings.Index(body, "**警告：**")
+	tree := strings.Index(body, "**已备份容器：**")
+	failures := strings.Index(body, "**失败明细：**")
+	if title < 0 || warning < 0 || tree < 0 || failures < 0 {
+		t.Fatalf("通知正文缺少预期段落:\n%s", body)
+	}
+	if !(title < warning && warning < tree && warning < failures) {
+		t.Errorf("警告应紧跟标题、排在其他段落之前:\n%s", body)
+	}
+	if !strings.Contains(body[warning:tree], "old-pg") || !strings.Contains(body[warning:tree], "下降 60%") {
+		t.Errorf("两条警告都应出现在顶部:\n%s", body)
+	}
+}
+
 func TestFormatTreeEmpty(t *testing.T) {
 	if got := formatTree(nil); got != "" {
 		t.Errorf("got %q, want empty", got)

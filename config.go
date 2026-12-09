@@ -13,20 +13,20 @@ import (
 )
 
 type config struct {
-	backupDir       string
-	schedule        string
-	compression     string
-	singleDBMode    bool
-	notifyURLs      []string
-	healthchecksURL string
-	retentionDays   int
-	workers         int
-	puid            int
-	pgid            int
-	showProgress    bool
-	backupValidate  bool
-	ntfyMarkdown    bool
-	kopia           *kopiaConfig
+	backupDir      string
+	schedule       string
+	compression    string
+	singleDBMode   bool
+	notifyURLs     []string
+	feixiURL       string
+	retentionDays  int
+	workers        int
+	puid           int
+	pgid           int
+	showProgress   bool
+	backupValidate bool
+	ntfyMarkdown   bool
+	kopia          *kopiaConfig
 
 	// A2：单任务超时与重试
 	backupTimeout time.Duration
@@ -90,20 +90,20 @@ func loadConfig() *config {
 	}
 
 	cfg := &config{
-		backupDir:       backupDir,
-		schedule:        os.Getenv("SCHEDULE"),
-		compression:     strings.ToLower(envOr("COMPRESSION", "plain")),
-		singleDBMode:    envIsTrue("SINGLE_DB_MODE"),
-		notifyURLs:      splitTrim(os.Getenv("NOTIFY_URLS")),
-		healthchecksURL: os.Getenv("HEALTHCHECKS_URL"),
-		retentionDays:   envInt("BACKUP_RETENTION_DAYS", 0),
-		workers:         workers,
-		puid:            envInt("PUID", 0),
-		pgid:            envInt("PGID", 0),
-		showProgress:    envBoolDefaultAuto("SHOW_PROGRESS", term.IsTerminal(int(os.Stdout.Fd()))),
-		backupValidate:  envBoolDefaultTrue("BACKUP_VALIDATE"),
-		ntfyMarkdown:    envBoolDefaultTrue("NTFY_MARKDOWN"),
-		kopia:           loadKopiaConfig(backupDir),
+		backupDir:      backupDir,
+		schedule:       os.Getenv("SCHEDULE"),
+		compression:    strings.ToLower(envOr("COMPRESSION", "plain")),
+		singleDBMode:   envIsTrue("SINGLE_DB_MODE"),
+		notifyURLs:     splitTrim(os.Getenv("NOTIFY_URLS")),
+		feixiURL:       os.Getenv("FEIXI_URL"),
+		retentionDays:  envInt("BACKUP_RETENTION_DAYS", 0),
+		workers:        workers,
+		puid:           envInt("PUID", 0),
+		pgid:           envInt("PGID", 0),
+		showProgress:   envBoolDefaultAuto("SHOW_PROGRESS", term.IsTerminal(int(os.Stdout.Fd()))),
+		backupValidate: envBoolDefaultTrue("BACKUP_VALIDATE"),
+		ntfyMarkdown:   envBoolDefaultTrue("NTFY_MARKDOWN"),
+		kopia:          loadKopiaConfig(backupDir),
 
 		backupTimeout: envDuration("BACKUP_TIMEOUT_MINUTES", 60*time.Minute),
 		backupRetries: envInt("BACKUP_RETRIES", 2),

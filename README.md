@@ -51,7 +51,7 @@ db-auto-backup help
 |------|----------|------|
 | `success` | 所有容器均成功 | 正常推送异地、发送通知 |
 | `partial` | 部分容器失败，或异地推送失败 | **成功产出照常推送异地、照常通知**，失败明细随通知与心跳上报 |
-| `failed` | 没有任何容器产出备份 | 返回非零码，Healthchecks 上报 `/fail` |
+| `failed` | 没有任何容器产出备份 | 返回非零码，飞檄上报 `/fail` |
 
 这一设计避免了"1 个库失败导致其余 9 个库的备份既不进异地仓库、也不发通知"的静默丢失问题。调度模式下单轮失败**不会**终止进程，而是在下一个周期自动重试。
 
@@ -114,11 +114,13 @@ db-auto-backup help
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
 | `NOTIFY_URLS` | - | 逗号分隔的 [apprise-go](https://github.com/unraid/apprise-go) 通知 URL 列表 |
-| `HEALTHCHECKS_URL` | - | [Healthchecks](https://healthchecks.io/) Ping URL，程序会自动附加 `/start`、`/fail` 等后缀；部分失败也会上报 `/fail` 并附带失败明细 |
+| `FEIXI_URL` | - | [飞檄](https://github.com/Felix2yu/feixi) 检查项的 ping URL（形如 `http://host:8080/ping/<uuid>`）；程序自动附加 `/start`、`/fail` 后缀，成功/失败正文作为请求体留档，部分失败也上报 `/fail` |
 | `NTFY_MARKDOWN` | `true` | ntfy 通知启用 Markdown 渲染（自动为 `ntfy://` 地址追加 `?format=markdown`） |
 | `LOG_FORMAT` | `text` | 日志格式：`text` 或 `json`（结构化日志，便于采集） |
 | `LOG_LEVEL` | `info` | 日志级别：`debug` / `info` / `warn` / `error` |
 | `METRICS_ADDR` | - | 启用 Prometheus 指标端点，如 `:9090`，暴露 `/metrics` 与 `/healthz` |
+
+旧的 `HEALTHCHECKS_URL` 已不再读取；`FEIXI_URL` 需填飞檄界面给出的完整 ping 地址（含 `/ping/<uuid>` 或 `/ping/<ping_key>/<slug>`）。
 
 指标包括：备份次数、失败次数、上次成功时间戳、耗时、容器数、文件数、总字节数与上次状态（`1` 成功 / `0.5` 部分失败 / `0` 失败）。
 
