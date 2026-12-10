@@ -1,6 +1,6 @@
 # 运行时镜像：主程序由 CI 预编译并下载到 bin/ 后拼装。
 # 保留 kopia 阶段——它需要按 TARGETARCH 从上游下载对应架构的二进制。
-FROM alpine:3.24 AS kopia
+FROM alpine:3.25 AS kopia
 
 ARG TARGETARCH
 ARG KOPIA_VERSION=0.23.1
@@ -18,7 +18,7 @@ RUN apk add --no-cache curl \
  && install -m 0755 "/tmp/kopia-${KOPIA_VERSION}-linux-${arch}/kopia" /out/kopia \
  && rm -f /tmp/kopia.tar.gz
 
-FROM alpine:3.24
+FROM alpine:3.25
 
 ENV SCHEDULE="0 0 * * *" TZ=Asia/Shanghai
 
